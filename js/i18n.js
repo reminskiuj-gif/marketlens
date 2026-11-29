@@ -71,6 +71,8 @@ window.App = window.App || {};
       'compare.remove': 'Прибрати з порівняння',
       'compare.itemLabel': 'Порівняти {name}',
       'compare.title': 'Порівняння',
+      'compare.loading': 'Завантаження історії цін…',
+      'compare.share': 'Посилання',
       'compare.summary': 'Найкращий результат {period}: {name} ({change})',
       'compare.note': 'Графік показує зміну ціни у % від початку періоду, тому активи з різною ціною можна порівнювати напряму.',
       'compare.chartLabel': 'Графік зміни ціни у відсотках',
@@ -85,7 +87,8 @@ window.App = window.App || {};
 
       'tray.title': 'Порівняння',
       'tray.count': '{count} з {max}',
-      'tray.slot': '+ додайте',
+      'tray.slot.stocks': '+ додайте акцію',
+      'tray.slot.crypto': '+ додайте криптовалюту',
       'tray.clear': 'Очистити',
       'tray.needMore': 'Оберіть ще 1',
       'tray.compare': 'Порівняти ({count})',
@@ -109,6 +112,7 @@ window.App = window.App || {};
       'toast.detailsSoon': 'Детальна сторінка активу в розробці',
       'toast.defaultPeriodSaved': 'Період за замовчуванням збережено',
       'toast.liveFailed': 'Не вдалося отримати живі дані, показано тестові',
+      'toast.linkCopied': 'Посилання на порівняння скопійовано',
 
       'footer.project': 'MarketLens · навчальний проєкт',
       'footer.disclaimer': 'Дані: Binance (криптовалюта), Finnhub і Twelve Data (акції). Якщо джерело недоступне, показуються тестові дані. Сайт не дає інвестиційних порад.',
@@ -196,6 +200,8 @@ window.App = window.App || {};
       'compare.remove': 'Remove from comparison',
       'compare.itemLabel': 'Compare {name}',
       'compare.title': 'Comparison',
+      'compare.loading': 'Loading price history…',
+      'compare.share': 'Link',
       'compare.summary': 'Best performer over the {period}: {name} ({change})',
       'compare.note': 'The chart shows the price change in % from the start of the period, so assets with different prices can be compared directly.',
       'compare.chartLabel': 'Price change chart in percent',
@@ -210,7 +216,8 @@ window.App = window.App || {};
 
       'tray.title': 'Comparison',
       'tray.count': '{count} of {max}',
-      'tray.slot': '+ add',
+      'tray.slot.stocks': '+ add a stock',
+      'tray.slot.crypto': '+ add a crypto',
       'tray.clear': 'Clear',
       'tray.needMore': 'Pick 1 more',
       'tray.compare': 'Compare ({count})',
@@ -234,6 +241,7 @@ window.App = window.App || {};
       'toast.detailsSoon': 'The asset details page is in development',
       'toast.defaultPeriodSaved': 'Default period saved',
       'toast.liveFailed': 'Could not load live data, showing demo data',
+      'toast.linkCopied': 'Comparison link copied',
 
       'footer.project': 'MarketLens · student project',
       'footer.disclaimer': 'Data: Binance (crypto), Finnhub and Twelve Data (stocks). Demo data is shown if a source is unavailable. This site is not investment advice.',

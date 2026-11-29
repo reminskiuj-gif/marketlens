@@ -425,7 +425,15 @@ td.col-rank { color: var(--muted); font-size: 13px; }
 @keyframes tray-in { from { transform: translate(-50%, 20px); opacity: 0; } }
 .compare-tray[hidden] { display: none; }
 .tray-label { display: flex; flex-direction: column; line-height: 1.3; }
-.tray-items { flex: 1; display: flex; gap: 8px; overflow-x: auto; }
+.tray-items { flex: 1; display: flex; gap: 14px; overflow-x: auto; min-width: 0; }
+/* Дві групи в панелі порівняння: акції і криптовалюта, розділені лінією */
+.tray-group { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.tray-group + .tray-group { padding-left: 14px; border-left: 1px solid var(--border); }
+.tray-group-label { font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
+.tray-group-stocks .tray-group-label { color: var(--accent); }
+.tray-group-crypto .tray-group-label { color: #d98a0b; }
+:root[data-theme="dark"] .tray-group-crypto .tray-group-label { color: #f5b544; }
+.tray-group-items { display: flex; gap: 8px; }
 .tray-chip, .tray-slot {
   flex: none; display: flex; align-items: center; gap: 8px;
   height: 40px; padding: 0 8px 0 6px;
@@ -439,9 +447,10 @@ td.col-rank { color: var(--muted); font-size: 13px; }
 }
 .tray-chip button:hover { background: var(--down-soft); color: var(--down); }
 .tray-slot {
-  width: 110px; justify-content: center;
+  justify-content: center; padding: 0 12px; background: none; white-space: nowrap;
   border: 1.5px dashed var(--border); color: var(--muted); font-size: 13px;
 }
+.tray-slot:hover { color: var(--accent); border-color: var(--accent); }
 .tray-actions { display: flex; gap: 8px; }
 
 .btn {
@@ -481,8 +490,10 @@ td.col-rank { color: var(--muted); font-size: 13px; }
 .modal-header h2 { font-size: 20px; }
 .modal-header p { margin: 4px 0 0; }
 .modal-header-actions { display: flex; align-items: center; gap: 10px; }
+.modal-header-actions .btn { height: 38px; padding: 0 14px; }
 
 .chart-box { position: relative; height: 380px; padding: 0 22px; }
+.modal.is-loading .chart-box, .modal.is-loading .compare-table { opacity: .35; transition: opacity .2s; }
 .chart-note { padding: 8px 22px 0; margin: 0; }
 
 .compare-table { width: 100%; border-collapse: collapse; margin: 12px 0 8px; }

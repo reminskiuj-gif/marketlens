@@ -18,18 +18,23 @@ window.App = window.App || {};
     document.body.classList.toggle('has-tray', visible);
     if (!visible) return;
 
-    const chips = ids.map(id => {
-      const asset = dataService.getAssetMeta(id);
-      return `<div class="tray-chip">
+    // Акції й криптовалюта — окремими групами, щоб одразу було видно, що з чого обрано
+    els.items.innerHTML = ['stocks', 'crypto'].map(type => {
+      const assets = ids.map(id => dataService.getAssetMeta(id)).filter(asset => asset.type === type);
+      const chips = assets.map(asset => `<div class="tray-chip">
         ${ui.logo(asset, 'sm')}
         <strong>${escapeHtml(asset.symbol)}</strong>
-        ${ui.typeTag(asset.type)}
-        <button data-remove-id="${id}" aria-label="${t('common.remove')} ${escapeHtml(asset.name)}" title="${t('common.remove')}">✕</button>
+        <button data-remove-id="${asset.id}" aria-label="${t('common.remove')} ${escapeHtml(asset.name)}" title="${t('common.remove')}">✕</button>
+      </div>`);
+      // Порожня група підказує, де додати: клік відкриває потрібний розділ
+      if (!chips.length && ids.length < max) {
+        chips.push(`<button class="tray-slot" data-open-tab="${type}">${t('tray.slot.' + type)}</button>`);
+      }
+      return `<div class="tray-group tray-group-${type}">
+        <span class="tray-group-label">${t('nav.' + type)}</span>
+        <div class="tray-group-items">${chips.join('')}</div>
       </div>`;
-    });
-    const slots = Array.from({ length: max - ids.length }, () => `<div class="tray-slot">${t('tray.slot')}</div>`);
-
-    els.items.innerHTML = chips.concat(slots).join('');
+    }).join('');
     els.count.textContent = t('tray.count', { count: ids.length, max });
     els.compareBtn.disabled = ids.length < 2;
     els.compareBtn.textContent = ids.length < 2 ? t('tray.needMore') : t('tray.compare', { count: ids.length });
@@ -43,7 +48,12 @@ window.App = window.App || {};
 
     els.items.addEventListener('click', event => {
       const button = event.target.closest('[data-remove-id]');
-      if (button) App.actions.toggleCompare(button.dataset.removeId);
+      if (button) return App.actions.toggleCompare(button.dataset.removeId);
+      const slot = event.target.closest('[data-open-tab]');
+      if (slot) {
+        store.set({ tab: slot.dataset.openTab });
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
     });
     document.getElementById('tray-clear').addEventListener('click', () => store.set({ compare: [] }));
     els.compareBtn.addEventListener('click', () => App.compareView.open());
