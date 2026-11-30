@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="uk">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MarketLens — автоматичні тести</title>
+  <style>
+    body { font: 14px/1.5 "Segoe UI", system-ui, sans-serif; margin: 24px; color: #101828; background: #fff; }
+    h1 { font-size: 22px; margin: 0 0 4px; }
+    #summary { margin: 0 0 16px; font-weight: 600; }
+    table { border-collapse: collapse; width: 100%; max-width: 1000px; }
+    th, td { text-align: left; padding: 6px 10px; border-bottom: 1px solid #e2e6ef; vertical-align: top; }
+    th { font-size: 12px; color: #5d6779; }
+    .pass { color: #0f9d58; font-weight: 700; }
+    .fail { color: #e0464c; font-weight: 700; }
+    code { font-size: 12px; color: #5d6779; }
+  </style>
+</head>
+<body>
+  <h1>MarketLens — автоматичні тести</h1>
+  <p id="summary">Виконання…</p>
+  <table>
+    <thead><tr><th>ID</th><th>Група</th><th>Тест</th><th>Результат</th><th>Деталі</th></tr></thead>
+    <tbody id="results"></tbody>
+  </table>
+
+  <!-- Ті самі модулі, що й на сайті, але без запуску інтерфейсу (app.js не підключено).
+       config.local.js теж не підключено, тому акції тут завжди на тестових даних. -->
+  <script src="../js/utils.js"></script>
+  <script src="../js/i18n.js"></script>
+  <script src="../js/data/assets.js"></script>
+  <script src="../js/data/mockGenerator.js"></script>
+  <script src="../js/services/binance.js"></script>
+  <script src="../js/services/finnhub.js"></script>
+  <script src="../js/services/twelveData.js"></script>
+  <script src="../js/services/dataService.js"></script>
+  <script src="../js/store.js"></script>
+  <script src="../js/ui/components.js"></script>
+  <script src="../js/ui/compareView.js"></script>
+  <script src="tests.js"></script>
+</body>
+</html>

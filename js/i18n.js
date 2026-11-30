@@ -71,6 +71,8 @@ window.App = window.App || {};
       'compare.remove': 'Прибрати з порівняння',
       'compare.itemLabel': 'Порівняти {name}',
       'compare.title': 'Порівняння',
+      'compare.loading': 'Завантаження історії цін…',
+      'compare.share': 'Посилання',
       'compare.summary': 'Найкращий результат {period}: {name} ({change})',
       'compare.note': 'Графік показує зміну ціни у % від початку періоду, тому активи з різною ціною можна порівнювати напряму.',
       'compare.chartLabel': 'Графік зміни ціни у відсотках',
@@ -85,7 +87,8 @@ window.App = window.App || {};
 
       'tray.title': 'Порівняння',
       'tray.count': '{count} з {max}',
-      'tray.slot': '+ додайте',
+      'tray.slot.stocks': '+ додайте акцію',
+      'tray.slot.crypto': '+ додайте криптовалюту',
       'tray.clear': 'Очистити',
       'tray.needMore': 'Оберіть ще 1',
       'tray.compare': 'Порівняти ({count})',
@@ -107,6 +110,7 @@ window.App = window.App || {};
 
       'toast.maxCompare': 'Можна порівнювати до {max} позицій одночасно',
       'toast.defaultPeriodSaved': 'Період за замовчуванням збережено',
+      'toast.linkCopied': 'Посилання на порівняння скопійовано',
 
       'alert.offline.title': 'Немає підключення до інтернету',
       'alert.offline.text': "Показано тестові дані. Щойно зв'язок відновиться, ціни оновляться самі.",
@@ -214,6 +218,8 @@ window.App = window.App || {};
       'compare.remove': 'Remove from comparison',
       'compare.itemLabel': 'Compare {name}',
       'compare.title': 'Comparison',
+      'compare.loading': 'Loading price history…',
+      'compare.share': 'Link',
       'compare.summary': 'Best performer over the {period}: {name} ({change})',
       'compare.note': 'The chart shows the price change in % from the start of the period, so assets with different prices can be compared directly.',
       'compare.chartLabel': 'Price change chart in percent',
@@ -228,7 +234,8 @@ window.App = window.App || {};
 
       'tray.title': 'Comparison',
       'tray.count': '{count} of {max}',
-      'tray.slot': '+ add',
+      'tray.slot.stocks': '+ add a stock',
+      'tray.slot.crypto': '+ add a crypto',
       'tray.clear': 'Clear',
       'tray.needMore': 'Pick 1 more',
       'tray.compare': 'Compare ({count})',
@@ -250,6 +257,7 @@ window.App = window.App || {};
 
       'toast.maxCompare': 'You can compare up to {max} items at once',
       'toast.defaultPeriodSaved': 'Default period saved',
+      'toast.linkCopied': 'Comparison link copied',
 
       'alert.offline.title': 'No internet connection',
       'alert.offline.text': 'Demo data is shown. Prices will update on their own once you are back online.',

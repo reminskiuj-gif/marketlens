@@ -20,15 +20,21 @@ window.App = window.App || {};
   }
 
   async function load() {
-    const ids = store.get().compare;
+    // Спочатку акції, потім криптовалюта — так само, як групи в панелі порівняння
+    const ids = [...store.get().compare].sort((a, b) =>
+      (a.startsWith('crypto:') ? 1 : 0) - (b.startsWith('crypto:') ? 1 : 0));
     ui.periodSwitch(els.period, period, value => {
       period = value;
       load();
     });
 
     const currentRequest = ++requestId;
+    // Поки історія вантажиться, не показуємо старий результат
+    els.modal.classList.add('is-loading');
+    els.summary.textContent = t('compare.loading');
     const histories = await Promise.all(ids.map(id => dataService.getHistory(id, period)));
     if (currentRequest !== requestId) return; // користувач уже змінив період
+    els.modal.classList.remove('is-loading');
 
     const items = ids.map((id, i) => {
       const series = histories[i];
@@ -176,6 +182,7 @@ window.App = window.App || {};
       const button = event.target.closest('[data-remove-id]');
       if (button) App.actions.toggleCompare(button.dataset.removeId);
     });
+    document.getElementById('compare-share').addEventListener('click', copyLink);
 
     store.subscribe((state, changed) => {
       if (els.modal.hidden) return;
@@ -189,5 +196,23 @@ window.App = window.App || {};
     });
   }
 
-  App.compareView = { init, open };
+  // Копіює посилання, яке відкриє це саме порівняння (див. applyLink в app.js)
+  async function copyLink() {
+    const params = new URLSearchParams({
+      tab: store.get().tab,
+      period,
+      compare: store.get().compare.join(','),
+      view: 'compare'
+    });
+    const url = `${location.origin}${location.pathname}#${params}`;
+    try {
+      await navigator.clipboard.writeText(url);
+      ui.toast(t('toast.linkCopied'));
+    } catch (error) {
+      window.prompt(t('compare.share'), url); // якщо браузер не дав доступ до буфера обміну
+    }
+  }
+
+  // alignSeries експортується також для автоматичних тестів (tests/index.html)
+  App.compareView = { init, open, alignSeries };
 })(window.App);
