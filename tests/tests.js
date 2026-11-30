@@ -129,7 +129,7 @@
   // ---------- метрики порівняння ----------
   test('C01', 'compare', 'Зміна, максимум, мінімум і найбільше просідання', () => {
     const series = [100, 120, 90, 110].map((price, i) => ({ time: i, price }));
-    const m = compareView.calcMetrics(series);
+    const m = App.utils.seriesMetrics(series);
     assertClose(m.change, 10, 1e-9, 'зміна:');
     assertEqual(m.high, 120, 'максимум:');
     assertEqual(m.low, 90, 'мінімум:');

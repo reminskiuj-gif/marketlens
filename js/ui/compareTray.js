@@ -51,6 +51,7 @@ window.App = window.App || {};
       if (button) return App.actions.toggleCompare(button.dataset.removeId);
       const slot = event.target.closest('[data-open-tab]');
       if (slot) {
+        App.actions.showMarket(); // зі сторінки активу повертаємось на головний екран
         store.set({ tab: slot.dataset.openTab });
         window.scrollTo({ top: 0, behavior: 'smooth' });
       }
