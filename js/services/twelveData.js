@@ -125,13 +125,16 @@ window.App = window.App || {};
     const key = `${symbol}:${interval}`;
     if (!pending.has(key)) {
       const promise = new Promise((resolve, reject) => {
-        const job = { symbol, interval, resolve, reject };
-        // Пріоритетні запити (наприклад, для вікна порівняння) стають на початок черги
-        if (priority) queue.unshift(job);
-        else queue.push(job);
+        queue.push({ symbol, interval, resolve, reject });
       }).finally(() => pending.delete(key));
       pending.set(key, promise);
       if (!pumpTimer) pumpTimer = setTimeout(pump, 0);
+    }
+    // Пріоритетні запити (наприклад, для вікна порівняння) переносимо на початок черги,
+    // навіть якщо цей тікер уже чекав у загальній черзі
+    if (priority) {
+      const index = queue.findIndex(job => job.symbol === symbol && job.interval === interval);
+      if (index > 0) queue.unshift(...queue.splice(index, 1));
     }
     return pending.get(key);
   }

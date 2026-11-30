@@ -162,7 +162,32 @@ window.App = window.App || {};
     }
   }
 
-  function init() {
+  // Посилання з параметрами відкриває сайт одразу в потрібному стані, наприклад
+  // #tab=crypto&period=week&compare=stocks:AAPL,crypto:BTC&view=compare —
+  // так можна поділитися порівнянням. Повертає true, якщо треба відкрити вікно порівняння.
+  function applyLink() {
+    // Адреси сторінок (#/asset/...) — це не посилання з параметрами
+    if (location.hash.startsWith('#/')) return false;
+    const params = new URLSearchParams(location.hash.slice(1));
+    if (!params.toString()) return false;
+
+    const patch = {};
+    if (['stocks', 'crypto'].includes(params.get('tab'))) patch.tab = params.get('tab');
+    if (dataService.PERIODS[params.get('period')]) patch.period = params.get('period');
+    if (['light', 'dark', 'system'].includes(params.get('theme'))) patch.theme = params.get('theme');
+    if (params.get('compare')) {
+      patch.compare = params.get('compare').split(',')
+        .filter(id => dataService.getAssetMeta(id))
+        .slice(0, MAX_COMPARE);
+    }
+    if (App.i18n.LANGUAGES.some(lang => lang.id === params.get('lang'))) App.actions.setLanguage(params.get('lang'));
+    store.set(patch);
+
+    history.replaceState(null, '', location.pathname + location.search); // прибираємо параметри з адреси
+    return params.get('view') === 'compare' && store.get().compare.length >= 2;
+  }
+
+  async function init() {
     App.i18n.setLanguage(store.get().lang);
     // Сторінку відкрили за посиланням на актив — одразу вантажимо його розділ
     const linkedAsset = assetFromHash();
@@ -175,6 +200,7 @@ window.App = window.App || {};
     App.compareView.init();
     App.assetView.init();
     App.portfolioView.init();
+    const openCompare = applyLink();
 
     store.subscribe((state, changed) => {
       if (changed.includes('tab') || changed.includes('period')) loadMarket();
@@ -190,8 +216,11 @@ window.App = window.App || {};
     window.addEventListener('online', loadMarket);
     window.addEventListener('hashchange', route);
 
-    loadMarket();
+    // Сторінка активу чекає на дані розділу, тому спершу запускаємо завантаження, а потім route()
+    const loading = loadMarket();
     route();
+    await loading;
+    if (openCompare) App.compareView.open();
   }
 
   document.addEventListener('DOMContentLoaded', init);
