@@ -25,6 +25,8 @@ window.App = window.App || {};
   let isOpen = false;
   let editingName = false;
   let prices = null; // Map: id активу -> поточна ціна; null — ще вантажаться
+  let starts = null; // Map: id активу -> ціна на початку обраного періоду
+  let period = 'week'; // період для «Зміни портфеля»
   let requestId = 0;
   let chart = null;
 
@@ -99,17 +101,45 @@ window.App = window.App || {};
     document.title = t('meta.title');
   }
 
-  // Поточні ціни беремо з того самого джерела, що й головний екран
+  // Поточні ціни й ціни на початок періоду беремо з того самого джерела, що й головний екран
   async function loadPrices() {
     const types = [...new Set(portfolio.getHoldings().map(h => h.asset.type))];
     const currentRequest = ++requestId;
     prices = null;
+    starts = null;
     await App.actions.whenMarketLoaded();
-    const lists = await Promise.all(types.map(type => dataService.getMarketOverview(type, 'day')));
+    const [dayLists, periodLists] = await Promise.all([
+      Promise.all(types.map(type => dataService.getMarketOverview(type, 'day'))),
+      Promise.all(types.map(type => dataService.getMarketOverview(type, period)))
+    ]);
     if (currentRequest !== requestId) return;
     prices = new Map();
-    lists.flat().forEach(item => prices.set(item.id, item.price));
+    dayLists.flat().forEach(item => prices.set(item.id, item.price));
+    starts = new Map();
+    // Для акцій, історія яких ще вантажиться, ціни на початок періоду поки немає
+    periodLists.flat().forEach(item => { if (item.sparkline) starts.set(item.id, item.sparkline[0]); });
     if (isOpen) render();
+  }
+
+  // Зміна вартості портфеля за період. Покупки, зроблені вже всередині періоду,
+  // рахуємо від ціни покупки. complete = false, якщо для частини активів ще немає історії
+  function periodChange() {
+    const periodStart = Date.now() - dataService.PERIODS[period].days * DAY_MS;
+    let profit = 0;
+    let base = 0;
+    let complete = true;
+    portfolio.getPurchases().forEach(p => {
+      const price = prices.get(p.assetId);
+      if (price === undefined) return;
+      const start = p.date > periodStart ? p.price : starts.get(p.assetId);
+      if (start === undefined) {
+        complete = false;
+        return;
+      }
+      profit += p.quantity * (price - start);
+      base += p.quantity * start;
+    });
+    return { profit, percent: base ? profit / base * 100 : 0, complete };
   }
 
   // ---------- відображення ----------
@@ -125,6 +155,14 @@ window.App = window.App || {};
     const holdings = portfolio.getHoldings();
     els.page.innerHTML = header(profile) + (holdings.length ? portfolioBody(holdings) : emptyState());
     if (holdings.length && prices) renderChart();
+    const switcher = els.page.querySelector('#portfolio-period');
+    if (switcher) {
+      ui.periodSwitch(switcher, period, value => {
+        period = value;
+        loadPrices();
+        render();
+      });
+    }
   }
 
   function profileForm(profile) {
@@ -144,6 +182,7 @@ window.App = window.App || {};
           <button type="submit" class="btn btn-primary">${t(editing ? 'portfolio.save' : 'portfolio.create')}</button>
         </div>
       </form>
+      ${editing ? '' : `<button type="button" class="btn btn-ghost" data-action="skip-profile">${t('portfolio.skipProfile')}</button>`}
       <p class="muted small">🔒 ${t('portfolio.localNote')}</p>
     </section>`;
   }
@@ -182,22 +221,32 @@ window.App = window.App || {};
   function portfolioBody(holdings) {
     // Поки ціни вантажаться, замість сум показуємо скелетони
     const rows = holdings.map(h => {
-      const price = prices && prices.get(h.asset.id);
+      const price = prices ? prices.get(h.asset.id) : undefined;
+      // Ціни ще немає (джерело не відповіло) — позицію не враховуємо в підсумках, щоб не отримати NaN
+      if (price === undefined) return { ...h, price: null, value: null, profit: null, profitPct: null };
       const value = price * h.quantity;
-      const profitPct = (price / h.avgPrice - 1) * 100;
-      return { ...h, price, value, profit: value - h.cost, profitPct };
+      return { ...h, price, value, profit: value - h.cost, profitPct: (price / h.avgPrice - 1) * 100 };
     });
-    const totalValue = rows.reduce((sum, r) => sum + r.value, 0);
-    const totalCost = rows.reduce((sum, r) => sum + r.cost, 0);
+    const priced = rows.filter(r => r.value !== null);
+    const totalValue = priced.reduce((sum, r) => sum + r.value, 0);
+    const totalCost = priced.reduce((sum, r) => sum + r.cost, 0);
     const totalProfit = totalValue - totalCost;
+    const change = prices && starts ? periodChange() : null;
 
     const stat = (label, value) => `<div class="card stat"><div class="stat-label">${label}</div><div class="stat-value">${prices ? value : '<span class="skeleton"></span>'}</div></div>`;
-    const summary = `<section class="asset-stats portfolio-summary">
+    const periodValue = !change ? '<span class="skeleton"></span>'
+      : `${signedPrice(change.profit)} ${ui.change(change.percent)}${change.complete ? '' : ' <span class="muted small">…</span>'}`;
+    const summary = `<div class="portfolio-period">
+        <span class="muted small">${t('portfolio.periodLabel')}</span>
+        <div id="portfolio-period" class="segmented" role="radiogroup"></div>
+      </div>
+      <section class="asset-stats portfolio-summary">
       ${stat(t('portfolio.value'), formatPrice(totalValue))}
       ${stat(t('portfolio.invested'), formatPrice(totalCost))}
-      ${stat(t('portfolio.profit'), `${signedPrice(totalProfit)} ${ui.change((totalValue / totalCost - 1) * 100)}`)}
-      <div class="card stat"><div class="stat-label">${t('portfolio.positions')}</div><div class="stat-value">${rows.length}</div></div>
-    </section>`;
+      ${stat(t('portfolio.profit'), `${signedPrice(totalProfit)} ${totalCost ? ui.change((totalValue / totalCost - 1) * 100) : ''}`)}
+      <div class="card stat"><div class="stat-label">${t('portfolio.periodChange', { period: ui.periodLong(period) })}</div><div class="stat-value">${periodValue}</div></div>
+    </section>
+    ${prices && totalValue ? typeSplit(priced, totalValue) : ''}`;
 
     const tableRows = rows
       .sort((a, b) => (b.value || b.cost) - (a.value || a.cost))
@@ -205,15 +254,15 @@ window.App = window.App || {};
         <td><button class="asset-link" data-details-id="${r.asset.id}" title="${t('movers.openDetails')}">${ui.logo(r.asset)}${ui.assetName(r.asset)}</button></td>
         <td class="num">${formatNumber(r.quantity)}</td>
         <td class="num">${formatPrice(r.avgPrice)}</td>
-        <td class="num">${prices ? formatPrice(r.price) : skeleton}</td>
-        <td class="num">${prices ? formatPrice(r.value) : skeleton}</td>
-        <td class="num">${prices ? `<div class="profit-cell">${signedPrice(r.profit)}${ui.change(r.profitPct)}</div>` : skeleton}</td>
+        <td class="num">${!prices ? skeleton : r.price === null ? '—' : formatPrice(r.price)}</td>
+        <td class="num">${!prices ? skeleton : r.value === null ? '—' : formatPrice(r.value)}</td>
+        <td class="num">${!prices ? skeleton : r.profit === null ? '—' : `<div class="profit-cell">${signedPrice(r.profit)}${ui.change(r.profitPct)}</div>`}</td>
         <td class="col-remove"><button class="remove-btn" data-remove-asset="${r.asset.id}"
           title="${escapeHtml(t('portfolio.removeAsset', { name: r.asset.name }))}"
           aria-label="${escapeHtml(t('portfolio.removeAsset', { name: r.asset.name }))}">✕</button></td>
       </tr>`).join('');
 
-    const legend = prices ? rows.map(r => `<li>
+    const legend = prices ? priced.map(r => `<li>
         <span class="legend-dot" style="--dot:${colorFromString(r.asset.symbol)}"></span>
         <span>${escapeHtml(r.asset.symbol)}</span>
         <strong>${formatNumber(Math.round(r.value / totalValue * 1000) / 10)}%</strong>
@@ -222,7 +271,7 @@ window.App = window.App || {};
     return `${summary}
       <section class="portfolio-grid">
         <article class="card">
-          <header class="card-header"><h2>${t('portfolio.holdings')}</h2></header>
+          <header class="card-header"><h2>${t('portfolio.holdings')}</h2><span class="muted small">${t('portfolio.positionsCount', { count: rows.length })}</span></header>
           <div class="table-wrap">
             <table class="assets-table portfolio-table">
               <thead><tr>
@@ -306,11 +355,17 @@ window.App = window.App || {};
     const details = event.target.closest('[data-details-id]');
     if (details) return App.actions.openDetails(details.dataset.detailsId);
     const remove = event.target.closest('[data-remove-asset]');
-    if (remove) return portfolio.removeAsset(remove.dataset.removeAsset);
+    if (remove) {
+      // Видаляються всі покупки цього активу, тож спершу перепитуємо
+      const asset = dataService.getAssetMeta(remove.dataset.removeAsset);
+      if (confirm(t('portfolio.confirmRemove', { name: asset.name }))) portfolio.removeAsset(asset.id);
+      return;
+    }
 
     const action = event.target.closest('[data-action]')?.dataset.action;
     if (action === 'add') openPurchaseForm();
     if (action === 'demo') fillDemo();
+    if (action === 'skip-profile') portfolio.createProfile(t('portfolio.defaultName'));
     if (action === 'rename' || action === 'cancel-edit') {
       editingName = action === 'rename';
       render();
@@ -321,27 +376,45 @@ window.App = window.App || {};
     }
   }
 
-  function fillDemo() {
-    DEMO_PURCHASES.forEach(([assetId, quantity, priceFactor, daysAgo]) => {
-      const asset = dataService.getAssetMeta(assetId);
-      portfolio.addPurchase({
-        assetId,
-        quantity,
-        price: Number((asset.price * priceFactor).toPrecision(6)),
-        date: Date.now() - daysAgo * DAY_MS
-      });
-    });
+  // Приклад портфеля зі справжніми цінами на дати покупок (з річної історії);
+  // якщо історія недоступна — орієнтовна ціна з довідника
+  async function fillDemo() {
+    const purchases = await Promise.all(DEMO_PURCHASES.map(async ([assetId, quantity, priceFactor, daysAgo]) => {
+      const date = Date.now() - daysAgo * DAY_MS;
+      let price = dataService.getAssetMeta(assetId).price * priceFactor;
+      try {
+        const history = await dataService.getHistory(assetId, 'year');
+        const point = [...history].reverse().find(p => p.time <= date);
+        if (point) price = point.price;
+      } catch (error) { /* лишаємо орієнтовну ціну */ }
+      return { assetId, quantity, price: Number(price.toPrecision(6)), date };
+    }));
+    purchases.forEach(p => portfolio.addPurchase(p));
+  }
+
+  // Смуга «Акції / Криптовалюта»: як розподілені гроші між двома ринками
+  function typeSplit(rows, totalValue) {
+    const byType = type => rows.filter(r => r.asset.type === type).reduce((sum, r) => sum + r.value, 0);
+    const parts = ['stocks', 'crypto'].map(type => ({ type, value: byType(type) }));
+    const bar = parts.filter(p => p.value > 0)
+      .map(p => `<span class="type-split-${p.type}" style="width:${p.value / totalValue * 100}%"></span>`).join('');
+    const legend = parts.map(p => `<span><i class="type-split-dot type-split-${p.type}"></i>${t('nav.' + p.type)}
+      <strong>${formatNumber(Math.round(p.value / totalValue * 1000) / 10)}%</strong> · ${formatPrice(p.value)}</span>`).join('');
+    return `<section class="card type-split"><div class="type-split-bar">${bar}</div><div class="type-split-legend">${legend}</div></section>`;
+  }
+
+  // Сьогоднішня дата у форматі поля дати (за місцевим часом, а не UTC)
+  function localDateString(time = Date.now()) {
+    const d = new Date(time);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   }
 
   // ---------- вікно "Нова покупка" ----------
 
   // Відкриває вікно; assetId і price — якщо покупку додають зі сторінки активу
   function openPurchaseForm(assetId, price) {
-    if (!portfolio.getProfile()) {
-      ui.toast(t('toast.needProfile'));
-      location.hash = '#/portfolio';
-      return;
-    }
+    // Профіль не обов'язковий: створюємо його мовчки, ім'я можна змінити пізніше
+    if (!portfolio.getProfile()) portfolio.createProfile(t('portfolio.defaultName'));
     const groups = ['stocks', 'crypto'].map(type => `<optgroup label="${t('nav.' + type)}">
       ${App.ASSETS[type].map(a => `<option value="${a.id}">${escapeHtml(a.symbol)} — ${escapeHtml(a.name)}</option>`).join('')}
     </optgroup>`).join('');
@@ -349,7 +422,7 @@ window.App = window.App || {};
     form.assetId.innerHTML = groups;
     form.assetId.value = assetId || App.ASSETS.stocks[0].id;
     form.quantity.value = '';
-    form.date.value = new Date().toISOString().slice(0, 10);
+    form.date.value = localDateString();
     form.date.max = form.date.value;
     fillPrice(price);
     els.error.hidden = true;

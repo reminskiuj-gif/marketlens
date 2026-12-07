@@ -9,7 +9,10 @@ window.App = window.App || {};
 
   function logo(asset, size = 'md') {
     const letters = asset.symbol.replace(/[^A-Z]/gi, '').slice(0, asset.type === 'crypto' ? 4 : 3);
-    return `<span class="logo logo-${size}" style="--logo-bg:${colorFromString(asset.symbol)}" aria-hidden="true">${escapeHtml(letters)}</span>`;
+    // Справжній логотип поверх кольорового кола; якщо картинка не завантажилась, лишається коло з тікером
+    const url = App.dataService.getLogoUrl(asset);
+    const img = url ? `<img src="${escapeHtml(url)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : '';
+    return `<span class="logo logo-${size}" style="--logo-bg:${colorFromString(asset.symbol)}" aria-hidden="true">${escapeHtml(letters)}${img}</span>`;
   }
 
   function assetName(asset) {
@@ -82,6 +85,7 @@ window.App = window.App || {};
 
   function openModal(modal) {
     if (!modal.hidden) return;
+    modal.returnFocus = document.activeElement;
     modal.hidden = false;
     openModals.push(modal);
     document.body.classList.add('modal-open');
@@ -95,7 +99,26 @@ window.App = window.App || {};
     openModals.splice(openModals.indexOf(modal), 1);
     if (!openModals.length) document.body.classList.remove('modal-open');
     modal.dispatchEvent(new Event('modalclose'));
+    if (modal.returnFocus && document.contains(modal.returnFocus)) modal.returnFocus.focus();
   }
+
+  // Tab усередині відкритого вікна ходить по колу і не виходить на сторінку під ним
+  document.addEventListener('keydown', event => {
+    if (event.key !== 'Tab' || !openModals.length) return;
+    const modal = openModals[openModals.length - 1];
+    const focusable = [...modal.querySelectorAll('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])')]
+      .filter(el => !el.disabled && el.offsetParent !== null);
+    if (!focusable.length) return;
+    const first = focusable[0];
+    const last = focusable[focusable.length - 1];
+    if (event.shiftKey && document.activeElement === first) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault();
+      first.focus();
+    }
+  });
 
   document.addEventListener('click', event => {
     const closer = event.target.closest('[data-close]');

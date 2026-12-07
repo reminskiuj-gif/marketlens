@@ -28,6 +28,16 @@ window.App = window.App || {};
       const index = LANGUAGES.findIndex(l => l.id === store.get().lang);
       App.actions.setLanguage(LANGUAGES[(index + 1) % LANGUAGES.length].id);
     });
+    // Стрілки ←/→ перемикають вкладки (стандартна поведінка role="tab")
+    tabsEl.addEventListener('keydown', event => {
+      if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+      const tabs = [...tabsEl.querySelectorAll('[data-tab]')];
+      const index = tabs.indexOf(document.activeElement);
+      if (index < 0) return;
+      const next = tabs[(index + (event.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length];
+      next.focus();
+      next.click();
+    });
     tabsEl.addEventListener('click', event => {
       const button = event.target.closest('[data-tab]');
       if (!button) return;

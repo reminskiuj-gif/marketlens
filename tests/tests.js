@@ -166,6 +166,50 @@
     items.forEach(i => assertClose(i.marketCap, i.price * i.supply, 1, `${i.symbol}:`));
   });
 
+  // ---------- статистика активу ----------
+  test('ST01', 'stats', 'Біржа США: відкрита в четвер о 13:23 за Нью-Йорком, до закриття 157 хв', () => {
+    const s = utils.usMarketStatus(new Date('2026-12-03T18:23:00Z')); // зимовий час, UTC−5
+    assertEqual(s.open, true, 'open:');
+    assertEqual(s.minutesLeft, 157, 'minutesLeft:');
+  });
+  test('ST02', 'stats', 'Біржа США: закрита у вихідні та вночі', () => {
+    assertEqual(utils.usMarketStatus(new Date('2026-12-05T18:00:00Z')).open, false, 'субота:');
+    assertEqual(utils.usMarketStatus(new Date('2026-12-03T22:00:00Z')).open, false, 'четвер 17:00 NY:');
+  });
+  test('ST03', 'stats', 'Біржа США: літній час враховано (відкриття о 13:30 UTC у липні)', () => {
+    assertEqual(utils.usMarketStatus(new Date('2026-07-01T13:29:00Z')).open, false, '9:29 NY:');
+    assertEqual(utils.usMarketStatus(new Date('2026-07-01T13:30:00Z')).open, true, '9:30 NY:');
+  });
+  test('ST04', 'stats', 'Волатильність: незмінна ціна — 0%, сильніші коливання — більше число', () => {
+    const { annualVolatility } = dataService.stats;
+    const flat = Array.from({ length: 30 }, (_, i) => ({ time: i, price: 100 }));
+    const calm = Array.from({ length: 30 }, (_, i) => ({ time: i, price: i % 2 ? 101 : 100 }));
+    const wild = Array.from({ length: 30 }, (_, i) => ({ time: i, price: i % 2 ? 110 : 100 }));
+    assertClose(annualVolatility(flat, 365), 0, 1e-9, 'flat:');
+    assert(annualVolatility(wild, 365) > annualVolatility(calm, 365), 'wild має бути більше calm');
+    assertEqual(annualVolatility(flat.slice(0, 10), 365), null, 'короткий ряд:');
+  });
+  test('ST05', 'stats', 'Діапазон: мінімум і максимум ряду з датами', () => {
+    const r = dataService.stats.rangeOf([{ time: 1, price: 5 }, { time: 2, price: 2 }, { time: 3, price: 9 }, { time: 4, price: 7 }]);
+    assertEqual(r.low, 2, 'low:'); assertEqual(r.lowDate, 2, 'lowDate:');
+    assertEqual(r.high, 9, 'high:'); assertEqual(r.highDate, 3, 'highDate:');
+  });
+  test('ST06', 'stats', 'Кожен актив має опис українською та англійською', () => {
+    [...App.ASSETS.stocks, ...App.ASSETS.crypto].forEach(a => {
+      assert(App.DESCRIPTIONS.uk[a.symbol], `немає опису uk для ${a.symbol}`);
+      assert(App.DESCRIPTIONS.en[a.symbol], `немає опису en для ${a.symbol}`);
+    });
+  });
+  test('ST07', 'stats', 'Ключі нових блоків (статистика, підказки, біржа) є в обох мовах', () => {
+    const keys = ['asset.keyStats', 'asset.range52', 'stat.pe', 'hint.pe', 'stat.ath', 'hint.ath', 'market.open',
+      'market.closed', 'movers.noGainers', 'onb.title', 'portfolio.periodChange', 'compare.whatIf'];
+    ['uk', 'en'].forEach(lang => {
+      i18n.setLanguage(lang);
+      keys.forEach(key => assert(i18n.t(key) !== key, `немає ключа ${key} у мові ${lang}`));
+    });
+    i18n.setLanguage('uk');
+  });
+
   // ---------- запуск ----------
   async function run() {
     const results = [];

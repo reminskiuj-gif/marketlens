@@ -48,11 +48,15 @@ window.App = window.App || {};
 
   function renderSummary(items) {
     const best = items.reduce((a, b) => (b.metrics.change > a.metrics.change ? b : a));
-    els.summary.textContent = t('compare.summary', {
+    let text = t('compare.summary', {
       period: ui.periodLong(period),
       name: best.meta.name,
       change: formatPercent(best.metrics.change)
     });
+    // «День» для акцій — остання торгова сесія, для крипти — останні 24 години
+    const mixed = new Set(items.map(item => item.meta.type)).size > 1;
+    if (mixed && period === 'day') text += ' · ' + t('compare.dayNote');
+    els.summary.textContent = text;
   }
 
   // Ряди з різних джерел мають різну кількість точок (крипта — погодинні чи
@@ -144,7 +148,9 @@ window.App = window.App || {};
       [t('compare.change'), m => ui.change(m.change), m => m.change === bestChange && items.length > 1],
       [t('compare.high'), m => formatPrice(m.high)],
       [t('compare.low'), m => formatPrice(m.low)],
-      [t('compare.drawdown'), m => formatPercent(m.maxDrawdown)]
+      [t('compare.drawdown'), m => formatPercent(m.maxDrawdown)],
+      // Гроші зрозуміліші за відсотки: скільки коштували б $1000, вкладені на початку періоду
+      [t('compare.whatIf'), m => formatPrice(1000 * (1 + m.change / 100))]
     ];
 
     const head = items.map(item => `<th>

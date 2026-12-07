@@ -91,6 +91,24 @@ window.App = window.App || {};
     return formatters().fullDate.format(time);
   }
 
+  // Час «12:41:07» для позначки «оновлено о…»
+  function formatTime(time) {
+    return new Date(time).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  }
+
+  // Чи працює зараз біржа США (пн–пт 9:30–16:00 за нью-йоркським часом, без урахування свят).
+  // Час рахуємо в часовому поясі Нью-Йорка, тому переходи на літній час враховуються самі
+  function usMarketStatus(now = new Date()) {
+    const parts = new Intl.DateTimeFormat('en-US', {
+      timeZone: 'America/New_York', weekday: 'short', hour: 'numeric', minute: 'numeric', hourCycle: 'h23'
+    }).formatToParts(now);
+    const get = type => parts.find(p => p.type === type).value;
+    const minutes = Number(get('hour')) * 60 + Number(get('minute'));
+    const weekday = !['Sat', 'Sun'].includes(get('weekday'));
+    const open = weekday && minutes >= 570 && minutes < 960; // 9:30–16:00
+    return { open, minutesLeft: open ? 960 - minutes : 0 };
+  }
+
   // Основні показники ряду цін [{ time, price }] за період.
   // Використовуються у вікні порівняння і на сторінці активу
   function seriesMetrics(series) {
@@ -170,6 +188,8 @@ window.App = window.App || {};
     formatAmount,
     formatNumber,
     formatDate,
+    formatTime,
+    usMarketStatus,
     seriesMetrics,
     formatAxisDate,
     formatFullDate,

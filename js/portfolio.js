@@ -54,6 +54,11 @@ window.App = window.App || {};
       save();
     },
 
+    // Усі покупки окремо: [{ id, assetId, quantity, price, date }]
+    getPurchases() {
+      return data ? data.purchases.slice() : [];
+    },
+
     // Позиції: усі покупки одного активу зведені разом.
     // [{ asset, quantity, cost, avgPrice }], cost — скільки всього заплачено
     getHoldings() {

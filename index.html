@@ -49,6 +49,7 @@
           <div id="search-results" class="search-results" hidden></div>
         </div>
         <button id="profile-btn" class="icon-btn profile-btn" data-i18n-title="header.portfolio" data-i18n-aria="header.portfolio"></button>
+        <button id="help-btn" class="icon-btn help-btn" data-i18n-title="header.help" data-i18n-aria="header.help">?</button>
         <button id="lang-btn" class="icon-btn lang-btn" data-i18n-title="header.language" data-i18n-aria="header.language">UA</button>
         <button id="settings-btn" class="icon-btn" data-i18n-title="header.settings" data-i18n-aria="header.settings">
           <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z" fill="none" stroke="currentColor" stroke-width="2"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>
@@ -69,6 +70,9 @@
         <div id="period-switch" class="segmented" role="radiogroup"></div>
       </div>
     </section>
+
+    <!-- Картка для нового відвідувача (js/ui/onboarding.js) -->
+    <section id="onboarding" class="card onboarding" hidden></section>
 
     <!-- Повідомлення, якщо не вдалося отримати живі дані -->
     <div id="market-alert" class="alert" role="alert" hidden></div>
@@ -104,11 +108,11 @@
             <tr>
               <th class="col-check"><span class="visually-hidden" data-i18n="table.compare">Порівняти</span></th>
               <th class="col-rank">#</th>
-              <th data-sort="name" class="sortable"><span data-i18n="table.name">Назва</span></th>
-              <th data-sort="price" class="sortable num"><span data-i18n="table.price">Ціна</span></th>
-              <th data-sort="change" class="sortable num"><span id="change-header">Зміна</span></th>
+              <th data-sort="name" tabindex="0" class="sortable"><span data-i18n="table.name">Назва</span></th>
+              <th data-sort="price" tabindex="0" class="sortable num"><span data-i18n="table.price">Ціна</span></th>
+              <th data-sort="change" tabindex="0" class="sortable num"><span id="change-header">Зміна</span></th>
               <th class="col-spark" data-i18n="table.chart">Графік</th>
-              <th data-sort="marketCap" class="sortable num"><span data-i18n="table.marketCap">Капіталізація</span></th>
+              <th data-sort="marketCap" tabindex="0" class="sortable num"><span data-i18n="table.marketCap">Капіталізація</span></th>
               <th id="category-header">Сектор</th>
             </tr>
           </thead>
@@ -134,6 +138,9 @@
       </div>
     </section>
 
+    <!-- Дохідність за всі періоди одразу; клік перемикає графік -->
+    <section id="asset-returns" class="asset-returns" data-i18n-aria="asset.returns"></section>
+
     <section class="card asset-chart-card">
       <header class="card-header">
         <h2 data-i18n="asset.chart">Динаміка ціни</h2>
@@ -145,6 +152,22 @@
     </section>
 
     <section id="asset-stats" class="asset-stats"></section>
+
+    <!-- Розширена статистика: 52-тижневий діапазон і ключові показники з поясненнями -->
+    <section class="card asset-key-card">
+      <header class="card-header">
+        <h2 data-i18n="asset.keyStats">Ключові показники</h2>
+        <span id="asset-key-source" class="muted small"></span>
+      </header>
+      <div id="asset-range" class="asset-range"></div>
+      <div id="asset-key" class="asset-key-grid"></div>
+    </section>
+
+    <section class="card asset-about-card">
+      <header class="card-header"><h2 id="asset-about-title"></h2></header>
+      <p id="asset-about-text" class="asset-about-text"></p>
+      <dl id="asset-facts" class="asset-facts"></dl>
+    </section>
 
     <section id="asset-similar-card" class="card">
       <header class="card-header"><h2 id="asset-similar-title"></h2></header>
@@ -223,11 +246,6 @@
           <span data-i18n="settings.defaultPeriod">Період за замовчуванням</span>
           <select name="defaultPeriod"></select>
         </label>
-        <label class="field">
-          <span data-i18n="settings.currency">Валюта</span>
-          <select disabled><option>USD ($)</option></select>
-          <small class="muted" data-i18n="settings.currencySoon"></small>
-        </label>
       </form>
     </div>
   </div>
@@ -273,11 +291,13 @@
   <script src="js/i18n.js"></script>
   <script src="js/data/assets.js"></script>
   <script src="js/data/mockGenerator.js"></script>
+  <script src="js/data/descriptions.js"></script>
   <!-- Ключі API: файл не комітиться, приклад — js/config.example.js. Без нього акції будуть на тестових даних -->
   <script src="js/config.local.js"></script>
   <script src="js/services/binance.js"></script>
   <script src="js/services/finnhub.js"></script>
   <script src="js/services/twelveData.js"></script>
+  <script src="js/services/coingecko.js"></script>
   <script src="js/services/dataService.js"></script>
   <script src="js/store.js"></script>
   <script src="js/portfolio.js"></script>
@@ -290,6 +310,7 @@
   <script src="js/ui/assetView.js"></script>
   <script src="js/ui/portfolioView.js"></script>
   <script src="js/ui/settings.js"></script>
+  <script src="js/ui/onboarding.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>

@@ -88,5 +88,16 @@ window.App = window.App || {};
     };
   }
 
-  App.binance = { getHistory, applyLivePrice, streamPrices };
+  // Статистика за останні 24 години: максимум, мінімум, обсяг торгів у доларах, кількість угод
+  async function get24h(pair) {
+    const t = await request('/ticker/24hr', { symbol: pair });
+    return {
+      high: parseFloat(t.highPrice),
+      low: parseFloat(t.lowPrice),
+      volume: parseFloat(t.quoteVolume),
+      trades: t.count
+    };
+  }
+
+  App.binance = { getHistory, applyLivePrice, streamPrices, get24h };
 })(window.App);

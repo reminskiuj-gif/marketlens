@@ -12,11 +12,14 @@ window.App = window.App || {};
   const defaultPeriod = periods[saved.defaultPeriod] ? saved.defaultPeriod : 'day';
 
   const state = {
-    tab: saved.tab === 'crypto' ? 'crypto' : 'stocks',
+    // Новий відвідувач починає з криптовалют: вони завантажуються миттєво,
+    // а історія акцій тим часом вантажиться у фоні (див. app.js)
+    tab: saved.tab === 'stocks' ? 'stocks' : 'crypto',
     period: defaultPeriod,
     defaultPeriod,
     theme: ['light', 'dark', 'system'].includes(saved.theme) ? saved.theme : 'dark',
-    lang: App.i18n.LANGUAGES.some(l => l.id === saved.lang) ? saved.lang : 'uk',
+    lang: App.i18n.LANGUAGES.some(l => l.id === saved.lang) ? saved.lang
+      : (/^(uk|ru)/i.test(navigator.language || '') ? 'uk' : 'en'),
     sort: { key: 'marketCap', dir: 'desc' },
     // id активів, обраних для порівняння (можна змішувати акції та крипту)
     compare: Array.isArray(saved.compare)

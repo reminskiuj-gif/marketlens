@@ -200,6 +200,7 @@ window.App = window.App || {};
     App.compareView.init();
     App.assetView.init();
     App.portfolioView.init();
+    App.onboarding.init();
     const openCompare = applyLink();
 
     store.subscribe((state, changed) => {
@@ -210,6 +211,15 @@ window.App = window.App || {};
       }
     });
     document.addEventListener('stockhistory', refreshMarket);
+    // Прийшли дані CoinGecko: точна кількість монет (капіталізація) і логотипи
+    document.addEventListener('coindata', () => {
+      overview.forEach(item => {
+        if (item.type !== 'crypto') return;
+        item.supply = dataService.supplyOf(item);
+        item.marketCap = item.price * item.supply;
+      });
+      renderMarket();
+    });
 
     // Зник інтернет — одразу кажемо про це; з'явився — пробуємо завантажити живі дані знову
     window.addEventListener('offline', updateAlert);
@@ -221,6 +231,9 @@ window.App = window.App || {};
     route();
     await loading;
     if (openCompare) App.compareView.open();
+    // Поки користувач дивиться криптовалюти, у фоні вантажимо історію акцій (з урахуванням ліміту API)
+    if (store.get().tab === 'crypto') setTimeout(() => dataService.prefetchStockHistory(), 4000);
+    if (openCompare && store.get().compare.length) ui.toast(App.i18n.t('toast.sharedCompare'));
   }
 
   document.addEventListener('DOMContentLoaded', init);

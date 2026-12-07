@@ -75,20 +75,52 @@ window.App = window.App || {};
     return (series[series.length - 1].price / series[0].price - 1) * 100;
   }
 
+  // Кількість монет в обігу: точна з CoinGecko (якщо вже завантажена), інакше з довідника
+  function supplyOf(asset) {
+    const coin = asset.type === 'crypto' ? App.coingecko.peek(asset.symbol) : null;
+    return coin && coin.circulatingSupply ? coin.circulatingSupply : asset.supply;
+  }
+
   function toOverviewItem(asset, series) {
     const price = series[series.length - 1].price;
+    const supply = supplyOf(asset);
     return {
       ...asset,
+      supply,
       price,
       change: percentChange(series),
-      marketCap: price * asset.supply,
+      marketCap: price * supply,
       sparkline: series.map(point => point.price)
     };
+  }
+
+  // ---------- статистика для сторінки активу ----------
+
+  // Мінімум і максимум ряду з датами
+  function rangeOf(series) {
+    let low = series[0], high = series[0];
+    series.forEach(point => {
+      if (point.price < low.price) low = point;
+      if (point.price > high.price) high = point;
+    });
+    return { low: low.price, lowDate: low.time, high: high.price, highDate: high.time };
+  }
+
+  // Річна волатильність, %: стандартне відхилення щоденних логарифмічних змін ціни,
+  // помножене на корінь з кількості торгових днів у році (252 для акцій, 365 для крипти)
+  function annualVolatility(series, tradingDays) {
+    if (series.length < 20) return null;
+    const returns = [];
+    for (let i = 1; i < series.length; i++) returns.push(Math.log(series[i].price / series[i - 1].price));
+    const mean = returns.reduce((sum, r) => sum + r, 0) / returns.length;
+    const variance = returns.reduce((sum, r) => sum + (r - mean) ** 2, 0) / (returns.length - 1);
+    return Math.sqrt(variance * tradingDays) * 100;
   }
 
   // ---------- криптовалюта (Binance) ----------
 
   async function cryptoOverview(period) {
+    App.coingecko.getCoins(); // у фоні: точна кількість монет і логотипи (подія "coindata")
     const assets = App.ASSETS.crypto;
     const series = await Promise.all(assets.map(a => App.binance.getHistory(a.pair, period)));
     return assets.map((asset, i) => toOverviewItem(asset, series[i]));
@@ -136,14 +168,18 @@ window.App = window.App || {};
   let historyEventTimer = null;
   function requestStockHistory(period) {
     if (!App.twelveData.isConfigured()) return;
-    const interval = historyInterval(period);
-    App.ASSETS.stocks.forEach(asset => {
+    // Спершу найбільші компанії — вони вгорі таблиці. І спершу денна історія:
+    // один її запит дає зміну одразу за тиждень, місяць і рік. Погодинна (для «дня»)
+    // потрібна лише для гладкішого міні-графіка, бо зміну за день дає Finnhub
+    const bySize = [...App.ASSETS.stocks].sort((a, b) => b.price * b.supply - a.price * a.supply);
+    const intervals = period === 'day' ? ['1day', '1h'] : ['1day'];
+    intervals.forEach(interval => bySize.forEach(asset => {
       if (App.twelveData.peek(asset.symbol, interval)) return;
       App.twelveData.getHistory(asset.symbol, interval).then(() => {
         clearTimeout(historyEventTimer);
         historyEventTimer = setTimeout(() => document.dispatchEvent(new Event('stockhistory')), 300);
       }, error => console.warn('Twelve Data:', asset.symbol, error.message));
-    });
+    }));
   }
 
   async function stocksOverview(period) {
@@ -187,20 +223,98 @@ window.App = window.App || {};
       return assetsById.get(id) || null;
     },
 
+    supplyOf,
+
+    // Розрахунки статистики — окремо, щоб їх перевіряли автоматичні тести
+    stats: { rangeOf, annualVolatility },
+
+    // Фонове завантаження історії акцій (лише Twelve Data, без запитів до Finnhub)
+    prefetchStockHistory() {
+      if (App.finnhub.isConfigured()) requestStockHistory('week');
+    },
+
+    // Адреса логотипа: компанії — з Finnhub, монети — з CoinGecko (коли дані вже завантажені).
+    // null — показуємо кольорове коло з тікером
+    getLogoUrl(asset) {
+      if (asset.type === 'stocks') return App.finnhub.logoUrl(asset.symbol);
+      const coin = App.coingecko.peek(asset.symbol);
+      return coin ? coin.image : null;
+    },
+
+    // Розширена статистика для сторінки активу. Кожна частина необов'язкова:
+    // якщо джерело недоступне (немає ключа, мережі чи ліміт), поле буде null,
+    // і сторінка просто не покаже відповідну плитку.
+    async getAssetDetails(id) {
+      const asset = assetsById.get(id);
+      const live = status[asset.type] === 'live';
+      // Без ключа Twelve Data річної історії акцій немає — не підставляємо тестову
+      const hasHistory = !(asset.type === 'stocks' && live && !App.twelveData.isConfigured());
+
+      // Дохідність за кожен період рахуємо з тієї самої історії, що й графік, —
+      // тоді цифри на кнопках завжди збігаються зі зміною над графіком
+      const periods = Object.keys(PERIODS);
+      const histories = await Promise.all(periods.map(p =>
+        (p === 'day' || hasHistory) ? App.dataService.getHistory(id, p) : null));
+      const returns = {};
+      periods.forEach((p, i) => { returns[p] = histories[i] && histories[i].length ? percentChange(histories[i]) : null; });
+      const daySeries = histories[0];
+      const yearSeries = histories[periods.indexOf('year')];
+      const price = daySeries[daySeries.length - 1].price;
+
+      const details = {
+        price,
+        returns,
+        range52: yearSeries ? rangeOf(yearSeries) : null,
+        volatility: yearSeries ? annualVolatility(yearSeries, asset.type === 'stocks' ? 252 : 365) : null,
+        fundamentals: null,
+        profile: null,
+        coin: null,
+        market24h: null
+      };
+
+      if (asset.type === 'stocks' && live) {
+        const [metrics, profile] = await Promise.allSettled([
+          App.finnhub.getMetrics(asset.symbol),
+          App.finnhub.getProfile(asset.symbol)
+        ]);
+        details.fundamentals = metrics.status === 'fulfilled' ? metrics.value : null;
+        details.profile = profile.status === 'fulfilled' ? profile.value : null;
+        // 52-тижневий діапазон від Finnhub точніший: враховує ціни всередині дня
+        const f = details.fundamentals;
+        if (f && f.high52 && f.low52) {
+          details.range52 = {
+            high: Math.max(f.high52, price), highDate: f.high52Date,
+            low: Math.min(f.low52, price), lowDate: f.low52Date
+          };
+        }
+      }
+
+      if (asset.type === 'crypto') {
+        const [coins, ticker] = await Promise.allSettled([
+          App.coingecko.getCoins(),
+          live ? App.binance.get24h(asset.pair) : Promise.reject(new Error('demo'))
+        ]);
+        details.coin = coins.status === 'fulfilled' && coins.value ? coins.value[asset.symbol] || null : null;
+        details.market24h = ticker.status === 'fulfilled' ? ticker.value : null;
+      }
+      return details;
+    },
+
     // Звідки дані розділу: { live, provider, hint, history: { ready, total } }
     getSourceInfo(type, period) {
       if (status[type] !== 'live') return { live: false, hint: `source.demoHint.${type}` };
       if (type === 'crypto') return { live: true, provider: 'Binance', hint: 'source.liveHint' };
 
       if (!App.twelveData.isConfigured()) {
-        return { live: true, provider: 'Finnhub', hint: 'source.liveHint.stocksNoHistory' };
+        return { live: true, provider: 'Finnhub', hint: 'source.liveHint.stocksNoHistory', market: App.utils.usMarketStatus() };
       }
-      const interval = historyInterval(period);
-      const ready = App.ASSETS.stocks.filter(a => App.twelveData.peek(a.symbol, interval)).length;
+      // Прогрес рахуємо за денною історією: її вантажимо першою, і від неї залежать зміни
+      const ready = App.ASSETS.stocks.filter(a => App.twelveData.peek(a.symbol, '1day')).length;
       return {
         live: true,
         provider: 'Finnhub · Twelve Data',
         hint: 'source.liveHint.stocks',
+        market: App.utils.usMarketStatus(),
         history: { ready, total: App.ASSETS.stocks.length }
       };
     },

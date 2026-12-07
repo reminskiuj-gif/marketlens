@@ -68,6 +68,13 @@ window.App = window.App || {};
       if (link) App.actions.openDetails(link.dataset.detailsId);
     });
 
+    // Enter або пробіл на заголовку сортують так само, як клік
+    els.thead.addEventListener('keydown', event => {
+      if ((event.key === 'Enter' || event.key === ' ') && event.target.matches('[data-sort]')) {
+        event.preventDefault();
+        event.target.click();
+      }
+    });
     els.thead.addEventListener('click', event => {
       const th = event.target.closest('[data-sort]');
       if (!th) return;
@@ -146,6 +153,7 @@ window.App = window.App || {};
     els.gainersPeriod.textContent = periodLong;
     els.losersPeriod.textContent = periodLong;
 
+    lastUpdate = lastUpdate || Date.now();
     renderSource(state);
     ui.periodSwitch(els.period, state.period, value => store.set({ period: value }));
     renderMovers(items, state);
@@ -172,18 +180,46 @@ window.App = window.App || {};
   function renderSource(state) {
     const source = App.dataService.getSourceInfo(state.tab, state.period);
     let text = source.live ? t('source.live', { provider: source.provider }) : t('source.demo');
-    // Поки історія акцій вантажиться (ліміт API), показуємо прогрес
-    if (source.history && source.history.ready < source.history.total) {
-      text += ' · ' + t('source.historyLoading', source.history);
+    let kind = source.live ? 'is-live' : 'is-demo';
+    let hint = t(source.hint);
+
+    // Біржа США закрита (ніч, вихідні): ціни не рухаються, тож не показуємо «живі дані»
+    if (source.live && source.market) {
+      const m = source.market;
+      if (m.open) {
+        text = t('market.open', { provider: source.provider, hours: Math.floor(m.minutesLeft / 60), minutes: m.minutesLeft % 60 });
+      } else {
+        text = t('market.closed', { provider: source.provider });
+        kind = 'is-closed';
+      }
     }
-    els.source.className = 'source-badge ' + (source.live ? 'is-live' : 'is-demo');
+    // Поки історія акцій вантажиться (ліміт API), показуємо прогрес і орієнтовний час
+    if (source.history && source.history.ready < source.history.total) {
+      const left = source.history.total - source.history.ready;
+      text += ' · ' + t('source.historyLoading', { ...source.history, minutes: Math.max(1, Math.ceil(left / 6)) });
+    }
+    els.source.className = 'source-badge ' + kind;
     els.source.textContent = text;
-    els.source.title = t(source.hint);
+    els.source.title = hint;
+    setUpdated(lastUpdate);
+  }
+
+  // «Оновлено о 12:41:07» поруч із позначкою джерела
+  let lastUpdate = null;
+  function setUpdated(time) {
+    lastUpdate = time;
+    if (!els.updated) {
+      els.updated = document.createElement('span');
+      els.updated.className = 'source-updated muted small';
+      els.source.insertAdjacentElement('afterend', els.updated);
+    }
+    els.updated.textContent = time ? t('source.updated', { time: App.utils.formatTime(time) }) : '';
   }
 
   // Живе оновлення: міняємо лише ціну, зміну, графік і капіталізацію в потрібних рядках.
   // Рядки таблиці не пересортовуються, щоб не "стрибали" під курсором.
   function updateLive(items, changed, state) {
+    setUpdated(Date.now());
     renderMovers(items, state);
     changed.forEach(({ item, direction }) => {
       const row = els.tbody.querySelector(`[data-row-id="${CSS.escape(item.id)}"]`);
@@ -201,8 +237,10 @@ window.App = window.App || {};
   }
 
   function renderMovers(items, state) {
-    // Активи, для яких ще немає історії (change === null), у рейтинг не потрапляють
-    const sorted = items.filter(item => item.change !== null).sort((a, b) => b.change - a.change);
+    // Активи, для яких ще немає історії (change === null), у рейтинг не потрапляють.
+    // Стейблкоїни завжди біля 0% — вони лише займали б місця в рейтингу
+    const sorted = items.filter(item => item.change !== null && item.category !== 'stable')
+      .sort((a, b) => b.change - a.change);
     if (!sorted.length) {
       // Без ключа Twelve Data історія не завантажиться взагалі — так і пишемо
       const noHistory = App.dataService.getSourceInfo(state.tab, state.period).hint === 'source.liveHint.stocksNoHistory';
@@ -211,9 +249,12 @@ window.App = window.App || {};
       els.losers.innerHTML = empty;
       return;
     }
-    const count = Math.min(MOVERS_COUNT, Math.floor(sorted.length / 2) || 1);
-    els.gainers.innerHTML = sorted.slice(0, count).map(item => moverRow(item, state)).join('');
-    els.losers.innerHTML = sorted.slice(-count).reverse().map(item => moverRow(item, state)).join('');
+    // У «зростанні» лише ті, що подорожчали, у «падінні» — лише ті, що подешевшали
+    const gainers = sorted.filter(item => item.change > 0).slice(0, MOVERS_COUNT);
+    const losers = sorted.filter(item => item.change < 0).reverse().slice(0, MOVERS_COUNT);
+    const empty = key => `<li class="movers-empty">${t(key, { period: ui.periodLong(state.period) })}</li>`;
+    els.gainers.innerHTML = gainers.length ? gainers.map(item => moverRow(item, state)).join('') : empty('movers.noGainers');
+    els.losers.innerHTML = losers.length ? losers.map(item => moverRow(item, state)).join('') : empty('movers.noLosers');
   }
 
   function moverRow(item, state) {
